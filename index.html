@@ -1,1 +1,862 @@
-g
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LuminaDrive — Google Drive Photo Gallery</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+        },
+      },
+    };
+  </script>
+  <style>
+    body { font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+    .masonry-grid { column-count: 1; column-gap: 1.25rem; }
+    @media (min-width: 640px) { .masonry-grid { column-count: 2; } }
+    @media (min-width: 1024px) { .masonry-grid { column-count: 3; } }
+    @media (min-width: 1280px) { .masonry-grid { column-count: 4; } }
+    .masonry-item { break-inside: avoid; margin-bottom: 1.25rem; }
+    .photo-card img { transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1); }
+    .photo-card:hover img { transform: scale(1.04); }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-[#09090e] dark:text-slate-100 min-h-screen transition-colors duration-200 antialiased">
+
+  <!-- Sticky Header -->
+  <header class="sticky top-0 z-30 backdrop-blur-xl bg-white/80 dark:bg-[#09090e]/85 border-b border-slate-200/80 dark:border-white/10">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 via-violet-500 to-fuchsia-500 flex items-center justify-center shadow-lg shadow-indigo-500/25 text-white shrink-0">
+          <i data-lucide="aperture" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-base sm:text-lg font-bold tracking-tight">LuminaDrive</h1>
+            <span id="total-count-badge" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 border border-indigo-500/20">0 photos</span>
+          </div>
+          <p class="text-xs text-slate-500 dark:text-slate-400 hidden sm:block">Google Drive Redirect Photo Gallery</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 sm:gap-2.5 flex-1 sm:flex-initial justify-end">
+        <div class="relative flex-1 sm:w-64 max-w-xs">
+          <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+          <input id="search-input" type="text" placeholder="Search title, tag, Drive ID..." class="w-full pl-9 pr-8 py-2 text-sm rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 placeholder:text-slate-400 dark:placeholder:text-slate-500" />
+          <button id="clear-search-btn" type="button" title="Clear search" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
+            <i data-lucide="x" class="w-3.5 h-3.5"></i>
+          </button>
+        </div>
+
+        <button id="slideshow-start-btn" type="button" title="Start Slideshow" class="p-2 sm:px-3 sm:py-2 rounded-xl bg-slate-100 dark:bg-white/5 hover:bg-slate-200 dark:hover:bg-white/10 border border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-200 flex items-center gap-1.5 text-sm font-medium transition">
+          <i data-lucide="play" class="w-4 h-4 text-indigo-500"></i>
+          <span class="hidden md:inline">Slideshow</span>
+        </button>
+
+        <button id="open-add-modal-btn" type="button" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold shadow-md shadow-indigo-600/25 flex items-center gap-1.5 transition shrink-0">
+          <i data-lucide="plus" class="w-4 h-4"></i>
+          <span>Add Drive Link</span>
+        </button>
+
+        <button id="theme-toggle-btn" type="button" title="Toggle Dark/Light Mode" class="p-2 rounded-xl bg-slate-100 dark:bg-white/5 hover:bg-slate-200 dark:hover:bg-white/10 border border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-200 transition">
+          <i data-lucide="sun" class="w-4 h-4 hidden dark:block"></i>
+          <i data-lucide="moon" class="w-4 h-4 block dark:hidden"></i>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+    <!-- Quick Drive Redirect Banner -->
+    <section class="rounded-2xl bg-gradient-to-r from-indigo-500/10 via-violet-500/10 to-fuchsia-500/10 border border-indigo-500/20 p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div class="space-y-1">
+        <div class="flex items-center gap-2 text-indigo-600 dark:text-indigo-300 text-xs font-semibold uppercase tracking-wider">
+          <i data-lucide="hard-drive" class="w-3.5 h-3.5"></i>
+          <span>Instant Google Drive Redirect</span>
+        </div>
+        <h2 class="text-sm sm:text-base font-semibold text-slate-900 dark:text-white">Paste any Google Drive share link to render &amp; redirect photos directly</h2>
+        <p class="text-xs text-slate-600 dark:text-slate-400">Supports <code class="px-1.5 py-0.5 rounded bg-black/5 dark:bg-white/10">drive.google.com/file/d/...</code>, <code class="px-1.5 py-0.5 rounded bg-black/5 dark:bg-white/10">open?id=...</code>, or raw File IDs. Ensure Drive sharing is set to <strong>Anyone with the link</strong>.</p>
+      </div>
+      <form id="quick-drive-form" class="flex items-center gap-2 w-full md:w-auto md:min-w-[340px]">
+        <input id="quick-drive-input" type="text" placeholder="Paste Drive photo link here..." class="flex-1 px-3.5 py-2 text-sm rounded-xl bg-white dark:bg-[#12121a] border border-slate-200 dark:border-white/15 focus:outline-none focus:ring-2 focus:ring-indigo-500/50" />
+        <button type="submit" class="px-4 py-2 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-sm font-semibold hover:opacity-90 transition shrink-0">Load</button>
+      </form>
+    </section>
+
+    <!-- Toolbar -->
+    <section class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+      <div id="category-pills" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1 lg:pb-0"></div>
+      <div class="flex flex-wrap items-center gap-2">
+        <select id="sort-select" class="px-3 py-1.5 text-xs sm:text-sm rounded-xl bg-white dark:bg-white/5 border border-slate-200 dark:border-white/10 focus:outline-none focus:ring-2 focus:ring-indigo-500/40">
+          <option value="newest">Newest First</option>
+          <option value="oldest">Oldest First</option>
+          <option value="title">Title (A–Z)</option>
+        </select>
+
+        <div class="inline-flex rounded-xl bg-slate-100 dark:bg-white/5 p-1 border border-slate-200 dark:border-white/10">
+          <button type="button" data-layout="masonry" class="layout-btn px-2.5 py-1 rounded-lg text-xs font-medium flex items-center gap-1 transition" title="Masonry Layout">
+            <i data-lucide="layout-dashboard" class="w-3.5 h-3.5"></i><span class="hidden sm:inline">Masonry</span>
+          </button>
+          <button type="button" data-layout="grid" class="layout-btn px-2.5 py-1 rounded-lg text-xs font-medium flex items-center gap-1 transition" title="Uniform Grid">
+            <i data-lucide="grid-2x2" class="w-3.5 h-3.5"></i><span class="hidden sm:inline">Grid</span>
+          </button>
+          <button type="button" data-layout="compact" class="layout-btn px-2.5 py-1 rounded-lg text-xs font-medium flex items-center gap-1 transition" title="Compact Grid">
+            <i data-lucide="grid-3x3" class="w-3.5 h-3.5"></i><span class="hidden sm:inline">Compact</span>
+          </button>
+        </div>
+
+        <button id="export-json-btn" type="button" title="Export Gallery JSON" class="p-2 rounded-xl bg-white dark:bg-white/5 hover:bg-slate-100 dark:hover:bg-white/10 border border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-300 transition">
+          <i data-lucide="download" class="w-4 h-4"></i>
+        </button>
+        <label title="Import Gallery JSON" class="p-2 rounded-xl bg-white dark:bg-white/5 hover:bg-slate-100 dark:hover:bg-white/10 border border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-300 transition cursor-pointer">
+          <i data-lucide="upload" class="w-4 h-4"></i>
+          <input id="import-json-input" type="file" accept="application/json,.json" class="hidden" />
+        </label>
+        <button id="reset-demo-btn" type="button" title="Restore Sample Photos" class="p-2 rounded-xl bg-white dark:bg-white/5 hover:bg-slate-100 dark:hover:bg-white/10 border border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-300 transition">
+          <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </section>
+
+    <section id="gallery-container" class="min-h-[320px]"></section>
+
+    <div id="empty-state" class="hidden text-center py-16 px-4 rounded-2xl border border-dashed border-slate-300 dark:border-white/15 bg-white/50 dark:bg-white/[0.02]">
+      <div class="w-12 h-12 rounded-2xl bg-indigo-500/10 text-indigo-500 flex items-center justify-center mx-auto mb-3">
+        <i data-lucide="image-off" class="w-6 h-6"></i>
+      </div>
+      <h3 class="text-base font-semibold">No photos match your filter</h3>
+      <p class="text-sm text-slate-500 dark:text-slate-400 mt-1 max-w-md mx-auto">Try clearing your search or switching categories, or add new photos using Google Drive links.</p>
+      <button id="empty-reset-btn" type="button" class="mt-4 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium transition">Show All Photos</button>
+    </div>
+  </main>
+
+  <!-- Add Drive Photo Modal -->
+  <div id="add-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+    <div class="w-full max-w-lg rounded-2xl bg-white dark:bg-[#13131c] border border-slate-200 dark:border-white/10 shadow-2xl overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 dark:border-white/10 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <i data-lucide="hard-drive-download" class="w-5 h-5 text-indigo-500"></i>
+          <h3 class="text-base font-semibold">Add Google Drive Photo(s)</h3>
+        </div>
+        <button id="close-add-modal-btn" type="button" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/10">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div class="px-5 pt-3 flex gap-2 border-b border-slate-200 dark:border-white/10">
+        <button type="button" data-modal-tab="single" class="modal-tab-btn pb-2.5 px-3 text-sm font-medium border-b-2 border-indigo-500 text-indigo-600 dark:text-indigo-400">Single Drive Link</button>
+        <button type="button" data-modal-tab="bulk" class="modal-tab-btn pb-2.5 px-3 text-sm font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-700 dark:hover:text-slate-300">Bulk Import</button>
+      </div>
+
+      <form id="single-add-form" class="p-5 space-y-4">
+        <div>
+          <label class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5">Google Drive Share Link or File ID *</label>
+          <input id="single-url-input" type="text" required placeholder="https://drive.google.com/file/d/1A2B3C.../view?usp=sharing" class="w-full px-3.5 py-2 text-sm rounded-xl bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 focus:outline-none focus:ring-2 focus:ring-indigo-500/50" />
+          <div id="single-id-status" class="mt-1.5 text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5"></div>
+        </div>
+
+        <div id="single-preview-box" class="hidden rounded-xl overflow-hidden border border-slate-200 dark:border-white/10 bg-slate-100 dark:bg-black/40 aspect-video flex items-center justify-center relative">
+          <img id="single-preview-img" src="" alt="Drive preview" class="w-full h-full object-contain" />
+          <span id="single-preview-error" class="hidden text-xs text-amber-500 px-4 text-center">Preview could not load yet — verify sharing is set to "Anyone with the link". You can still add it and open directly in Drive.</span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5">Photo Title</label>
+            <input id="single-title-input" type="text" placeholder="e.g. Udaipur Lake Sunset" class="w-full px-3.5 py-2 text-sm rounded-xl bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 focus:outline-none focus:ring-2 focus:ring-indigo-500/50" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5">Album / Category</label>
+            <select id="single-category-select" class="w-full px-3.5 py-2 text-sm rounded-xl bg-slate-50 dark:bg-[#1b1b27] border border-slate-200 dark:border-white/10 focus:outline-none focus:ring-2 focus:ring-indigo-500/50">
+              <option value="Drive Imports">Drive Imports</option>
+              <option value="Nature">Nature</option>
+              <option value="Architecture">Architecture</option>
+              <option value="Travel">Travel</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5">Tags (comma separated)</label>
+          <input id="single-tags-input" type="text" placeholder="sunset, travel, rajasthan" class="w-full px-3.5 py-2 text-sm rounded-xl bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 focus:outline-none focus:ring-2 focus:ring-indigo-500/50" />
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-2">
+          <button type="button" id="cancel-single-btn" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/10">Cancel</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold shadow-md shadow-indigo-600/20">Add to Gallery</button>
+        </div>
+      </form>
+
+      <form id="bulk-add-form" class="p-5 space-y-4 hidden">
+        <div>
+          <label class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5">Paste Multiple Google Drive Links (one per line)</label>
+          <textarea id="bulk-urls-input" rows="5" required placeholder="https://drive.google.com/file/d/FILE_ID_1/view?usp=sharing&#10;My Sunset | https://drive.google.com/open?id=FILE_ID_2" class="w-full px-3.5 py-2.5 text-sm rounded-xl bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 font-mono text-xs"></textarea>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Optional format: <code class="px-1 rounded bg-black/5 dark:bg-white/10">Photo Title | Drive Link</code></p>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5">Assign Category</label>
+          <select id="bulk-category-select" class="w-full px-3.5 py-2 text-sm rounded-xl bg-slate-50 dark:bg-[#1b1b27] border border-slate-200 dark:border-white/10 focus:outline-none focus:ring-2 focus:ring-indigo-500/50">
+            <option value="Drive Imports">Drive Imports</option>
+            <option value="Nature">Nature</option>
+            <option value="Architecture">Architecture</option>
+            <option value="Travel">Travel</option>
+          </select>
+        </div>
+        <div class="flex items-center justify-end gap-2 pt-2">
+          <button type="button" id="cancel-bulk-btn" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/10">Cancel</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold shadow-md shadow-indigo-600/20">Import All</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Fullscreen Lightbox Modal -->
+  <div id="lightbox-modal" class="fixed inset-0 z-50 hidden flex-col bg-black/95 text-white backdrop-blur-md">
+    <div class="flex items-center justify-between px-4 sm:px-6 py-3 border-b border-white/10 bg-black/40">
+      <div class="flex items-center gap-3 min-w-0">
+        <span id="lb-counter" class="text-xs font-mono text-slate-400 shrink-0">1 / 4</span>
+        <h3 id="lb-title" class="text-sm sm:text-base font-semibold truncate">Photo Title</h3>
+        <span id="lb-category" class="hidden sm:inline-block text-[11px] px-2 py-0.5 rounded-full bg-white/10 text-slate-200 shrink-0">Category</span>
+      </div>
+      <div class="flex items-center gap-1.5 sm:gap-2">
+        <button id="lb-zoom-out-btn" type="button" title="Zoom Out" class="p-2 rounded-lg hover:bg-white/10 text-slate-300"><i data-lucide="zoom-out" class="w-4 h-4"></i></button>
+        <button id="lb-zoom-in-btn" type="button" title="Zoom In" class="p-2 rounded-lg hover:bg-white/10 text-slate-300"><i data-lucide="zoom-in" class="w-4 h-4"></i></button>
+        <button id="lb-slideshow-btn" type="button" title="Play/Pause Slideshow" class="p-2 rounded-lg hover:bg-white/10 text-slate-300 flex items-center gap-1 text-xs">
+          <i id="lb-slideshow-icon" data-lucide="play" class="w-4 h-4"></i>
+          <span class="hidden md:inline" id="lb-slideshow-label">Auto</span>
+        </button>
+        <button id="lb-fav-btn" type="button" title="Favorite" class="p-2 rounded-lg hover:bg-white/10 text-slate-300"><i data-lucide="heart" class="w-4 h-4"></i></button>
+        <button id="lb-close-btn" type="button" title="Close (Esc)" class="p-2 rounded-lg hover:bg-white/10 text-slate-300"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+    </div>
+
+    <div class="relative flex-1 flex items-center justify-center overflow-hidden p-4 sm:p-8 select-none">
+      <button id="lb-prev-btn" type="button" title="Previous (Left Arrow)" class="absolute left-3 sm:left-5 z-10 p-2.5 sm:p-3 rounded-full bg-black/50 hover:bg-black/80 border border-white/15 text-white transition">
+        <i data-lucide="chevron-left" class="w-5 h-5"></i>
+      </button>
+      <div class="w-full h-full flex items-center justify-center overflow-auto">
+        <img id="lb-img" src="" alt="" class="max-w-full max-h-full object-contain rounded-lg shadow-2xl transition-transform duration-200" />
+      </div>
+      <button id="lb-next-btn" type="button" title="Next (Right Arrow)" class="absolute right-3 sm:right-5 z-10 p-2.5 sm:p-3 rounded-full bg-black/50 hover:bg-black/80 border border-white/15 text-white transition">
+        <i data-lucide="chevron-right" class="w-5 h-5"></i>
+      </button>
+    </div>
+
+    <div class="px-4 sm:px-6 py-3 border-t border-white/10 bg-black/50 flex flex-wrap items-center justify-between gap-3 text-xs">
+      <div id="lb-tags" class="flex flex-wrap items-center gap-1.5"></div>
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="lb-copy-url-btn" type="button" class="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white flex items-center gap-1.5 transition">
+          <i data-lucide="copy" class="w-3.5 h-3.5"></i><span>Copy Direct URL</span>
+        </button>
+        <a id="lb-drive-link" href="#" target="_blank" rel="noopener noreferrer" class="hidden px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-medium flex items-center gap-1.5 transition">
+          <i data-lucide="external-link" class="w-3.5 h-3.5"></i><span>Open in Google Drive</span>
+        </a>
+        <button id="lb-delete-btn" type="button" class="px-3 py-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/35 text-rose-300 flex items-center gap-1.5 transition">
+          <i data-lucide="trash-2" class="w-3.5 h-3.5"></i><span>Remove</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="fixed bottom-5 right-5 z-[60] hidden items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-sm font-medium shadow-xl border border-white/10">
+    <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400 dark:text-emerald-600 shrink-0"></i>
+    <span id="toast-msg">Done</span>
+  </div>
+
+  <script>
+    function makeSampleSvg(c1, c2, label, w = 800, h = 600) {
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">
+        <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${c1}"/><stop offset="100%" stop-color="${c2}"/></linearGradient></defs>
+        <rect width="100%" height="100%" fill="url(#g)"/>
+        <circle cx="${w*0.75}" cy="${h*0.25}" r="${Math.min(w,h)*0.18}" fill="rgba(255,255,255,0.14)"/>
+        <path d="M0 ${h*0.72} Q ${w*0.3} ${h*0.52} ${w*0.6} ${h*0.68} T ${w} ${h*0.6} L ${w} ${h} L 0 ${h} Z" fill="rgba(0,0,0,0.22)"/>
+        <text x="50%" y="52%" dominant-baseline="middle" text-anchor="middle" fill="rgba(255,255,255,0.88)" font-family="Inter,sans-serif" font-size="28" font-weight="600">${label}</text>
+      </svg>`;
+      return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
+    }
+
+    const DEFAULT_PHOTOS = [
+      { id: 'sample-1', title: 'Himalayan Golden Hour', category: 'Nature', tags: ['mountains', 'sunrise'], src: makeSampleSvg('#0f172a', '#f59e0b', 'Himalayan Golden Hour', 800, 600), driveId: null, driveOriginalUrl: null, favorite: true, createdAt: 1733100004000 },
+      { id: 'sample-2', title: 'Jaipur Sandstone Archway', category: 'Architecture', tags: ['jaipur', 'heritage'], src: makeSampleSvg('#7c2d12', '#fb923c', 'Jaipur Architecture', 600, 800), driveId: null, driveOriginalUrl: null, favorite: false, createdAt: 1733100003000 },
+      { id: 'sample-3', title: 'Thar Desert Twilight', category: 'Travel', tags: ['desert', 'rajasthan'], src: makeSampleSvg('#312e81', '#ec4899', 'Thar Desert Twilight', 800, 600), driveId: null, driveOriginalUrl: null, favorite: true, createdAt: 1733100002000 },
+      { id: 'sample-4', title: 'Morning Dew Botanicals', category: 'Nature', tags: ['macro', 'leaves'], src: makeSampleSvg('#064e3b', '#34d399', 'Botanical Macro', 700, 700), driveId: null, driveOriginalUrl: null, favorite: false, createdAt: 1733100001000 }
+    ];
+
+    const STORAGE_KEY = 'lumina_drive_gallery_v1';
+    const THEME_KEY = 'lumina_drive_theme_v1';
+
+    const state = {
+      photos: [],
+      category: 'All',
+      search: '',
+      sort: 'newest',
+      layout: 'masonry',
+      lightboxIndex: -1,
+      zoom: 1,
+      slideshowTimer: null
+    };
+
+    function extractDriveFileId(input) {
+      if (!input) return null;
+      const trimmed = input.trim();
+      const patterns = [
+        /\/file\/d\/([a-zA-Z0-9_-]{10,})/,
+        /\/d\/([a-zA-Z0-9_-]{10,})/,
+        /[?&]id=([a-zA-Z0-9_-]{10,})/,
+        /lh3\.googleusercontent\.com\/d\/([a-zA-Z0-9_-]{10,})/
+      ];
+      for (const rx of patterns) {
+        const match = trimmed.match(rx);
+        if (match && match[1]) return match[1];
+      }
+      if (/^[a-zA-Z0-9_-]{20,60}$/.test(trimmed)) return trimmed;
+      return null;
+    }
+
+    function getDriveDirectUrls(fileId) {
+      return {
+        primary: `https://lh3.googleusercontent.com/d/${fileId}`,
+        fallback1: `https://drive.google.com/thumbnail?id=${fileId}&sz=w1600`,
+        fallback2: `https://drive.google.com/uc?export=view&id=${fileId}`,
+        original: `https://drive.google.com/file/d/${fileId}/view`
+      };
+    }
+
+    function handleDriveImgError(imgEl, fileId) {
+      if (!fileId) return;
+      const stage = Number(imgEl.dataset.fallbackStage || '0');
+      const urls = getDriveDirectUrls(fileId);
+      if (stage === 0) {
+        imgEl.dataset.fallbackStage = '1';
+        imgEl.src = urls.fallback1;
+      } else if (stage === 1) {
+        imgEl.dataset.fallbackStage = '2';
+        imgEl.src = urls.fallback2;
+      } else {
+        imgEl.dataset.fallbackStage = '3';
+        imgEl.classList.add('hidden');
+        const errBox = imgEl.parentElement && imgEl.parentElement.querySelector('.drive-error-fallback');
+        if (errBox) errBox.classList.remove('hidden');
+      }
+    }
+
+    function loadState() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        const parsed = saved ? JSON.parse(saved) : null;
+        state.photos = (Array.isArray(parsed) && parsed.length > 0) ? parsed : [...DEFAULT_PHOTOS];
+      } catch (e) { state.photos = [...DEFAULT_PHOTOS]; }
+
+      try {
+        const savedTheme = localStorage.getItem(THEME_KEY);
+        if (savedTheme === 'light') document.documentElement.classList.remove('dark');
+        else document.documentElement.classList.add('dark');
+      } catch (e) {}
+    }
+
+    function savePhotos() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state.photos)); } catch (e) {}
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toast-msg').textContent = msg;
+      toast.classList.remove('hidden');
+      toast.classList.add('flex');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.add('hidden');
+        toast.classList.remove('flex');
+      }, 2600);
+    }
+
+    function copyText(text) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => showToast('Direct image URL copied!')).catch(() => fallbackCopy(text));
+      } else fallbackCopy(text);
+    }
+
+    function fallbackCopy(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); showToast('Direct image URL copied!'); } catch (e) { showToast('Could not copy URL'); }
+      document.body.removeChild(ta);
+    }
+
+    function getFilteredPhotos() {
+      const q = state.search.trim().toLowerCase();
+      let list = state.photos.filter(p => {
+        if (state.category === 'Favorites' && !p.favorite) return false;
+        if (state.category !== 'All' && state.category !== 'Favorites' && p.category !== state.category) return false;
+        if (!q) return true;
+        return (p.title || '').toLowerCase().includes(q) ||
+               (p.category || '').toLowerCase().includes(q) ||
+               (p.driveId || '').toLowerCase().includes(q) ||
+               (p.tags || []).some(t => t.toLowerCase().includes(q));
+      });
+      if (state.sort === 'newest') list.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+      else if (state.sort === 'oldest') list.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+      else if (state.sort === 'title') list.sort((a, b) => (a.title || '').localeCompare(b.title || ''));
+      return list;
+    }
+
+    function renderCategories() {
+      const container = document.getElementById('category-pills');
+      const fixedCats = ['All', 'Nature', 'Architecture', 'Travel', 'Drive Imports', 'Favorites'];
+      const counts = { All: state.photos.length, Favorites: state.photos.filter(p => p.favorite).length };
+      state.photos.forEach(p => { counts[p.category] = (counts[p.category] || 0) + 1; });
+
+      container.innerHTML = fixedCats.map(cat => {
+        const active = state.category === cat;
+        const cls = active
+          ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm shadow-indigo-600/25'
+          : 'bg-white dark:bg-white/5 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-white/10 hover:bg-slate-100 dark:hover:bg-white/10';
+        return `<button type="button" data-cat="${cat}" class="cat-pill px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-medium border transition whitespace-nowrap flex items-center gap-1.5 ${cls}"><span>${cat}</span><span class="text-[11px] opacity-75">${counts[cat] || 0}</span></button>`;
+      }).join('');
+
+      container.querySelectorAll('.cat-pill').forEach(btn => {
+        btn.addEventListener('click', () => { state.category = btn.dataset.cat; render(); });
+      });
+    }
+
+    function renderLayoutButtons() {
+      document.querySelectorAll('.layout-btn').forEach(btn => {
+        const active = btn.dataset.layout === state.layout;
+        btn.classList.toggle('bg-white', active);
+        btn.classList.toggle('dark:bg-white/15', active);
+        btn.classList.toggle('text-slate-900', active);
+        btn.classList.toggle('dark:text-white', active);
+        btn.classList.toggle('shadow-sm', active);
+        btn.classList.toggle('text-slate-500', !active);
+        btn.classList.toggle('dark:text-slate-400', !active);
+      });
+    }
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function renderGallery() {
+      const container = document.getElementById('gallery-container');
+      const emptyState = document.getElementById('empty-state');
+      const filtered = getFilteredPhotos();
+      document.getElementById('total-count-badge').textContent = `${state.photos.length} photo${state.photos.length === 1 ? '' : 's'}`;
+
+      if (filtered.length === 0) {
+        container.innerHTML = '';
+        emptyState.classList.remove('hidden');
+        return;
+      }
+      emptyState.classList.add('hidden');
+
+      let wrapperClass = 'masonry-grid', itemClass = 'masonry-item', imgAspect = 'w-full h-auto object-cover';
+      if (state.layout === 'grid') {
+        wrapperClass = 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5';
+        itemClass = '';
+        imgAspect = 'w-full aspect-[4/3] object-cover';
+      } else if (state.layout === 'compact') {
+        wrapperClass = 'grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3.5';
+        itemClass = '';
+        imgAspect = 'w-full aspect-square object-cover';
+      }
+
+      container.innerHTML = `<div class="${wrapperClass}">${filtered.map((photo, idx) => {
+        const isDrive = Boolean(photo.driveId);
+        const favCls = photo.favorite ? 'text-rose-500 fill-rose-500' : 'text-white/90';
+        return `
+          <article class="photo-card group relative rounded-2xl overflow-hidden bg-slate-200 dark:bg-[#14141e] border border-slate-200/80 dark:border-white/10 shadow-sm hover:shadow-xl transition-all duration-300 cursor-pointer ${itemClass}" data-photo-id="${escapeHtml(photo.id)}" data-filtered-idx="${idx}">
+            <div class="relative overflow-hidden bg-slate-900/20">
+              <img src="${escapeHtml(photo.src)}" alt="${escapeHtml(photo.title)}" loading="lazy" class="${imgAspect} block max-w-full" data-drive-id="${escapeHtml(photo.driveId || '')}" />
+              <div class="drive-error-fallback hidden p-6 text-center aspect-[4/3] flex flex-col items-center justify-center bg-slate-900/90 text-slate-300">
+                <i data-lucide="lock" class="w-6 h-6 text-amber-400 mb-2"></i>
+                <p class="text-xs font-medium">Drive image restricted or unavailable</p>
+                <p class="text-[11px] text-slate-400 mt-1">Ensure file is shared as "Anyone with the link"</p>
+              </div>
+              <div class="absolute top-2.5 left-2.5 right-2.5 flex items-center justify-between pointer-events-none">
+                ${isDrive ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-black/60 backdrop-blur-md text-indigo-200 border border-white/15 flex items-center gap-1"><i data-lucide="hard-drive" class="w-3 h-3"></i>Drive</span>` : '<span></span>'}
+                <button type="button" class="card-fav-btn pointer-events-auto p-1.5 rounded-full bg-black/45 hover:bg-black/70 backdrop-blur-md transition" data-photo-id="${escapeHtml(photo.id)}" title="Toggle Favorite">
+                  <i data-lucide="heart" class="w-3.5 h-3.5 ${favCls}"></i>
+                </button>
+              </div>
+              <div class="absolute inset-x-0 bottom-0 p-3.5 bg-gradient-to-t from-black/85 via-black/45 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex items-end justify-between gap-2">
+                <div class="min-w-0">
+                  <h3 class="text-sm font-semibold text-white truncate">${escapeHtml(photo.title)}</h3>
+                  <p class="text-[11px] text-slate-300 truncate">${escapeHtml(photo.category)}</p>
+                </div>
+                <div class="flex items-center gap-1 shrink-0">
+                  ${isDrive ? `<a href="${escapeHtml(photo.driveOriginalUrl)}" target="_blank" rel="noopener noreferrer" class="card-drive-link p-1.5 rounded-lg bg-white/15 hover:bg-indigo-600 text-white transition" title="Open in Google Drive"><i data-lucide="external-link" class="w-3.5 h-3.5"></i></a>` : ''}
+                  <button type="button" class="card-copy-btn p-1.5 rounded-lg bg-white/15 hover:bg-white/30 text-white transition" data-photo-id="${escapeHtml(photo.id)}" title="Copy Direct Image URL"><i data-lucide="link-2" class="w-3.5 h-3.5"></i></button>
+                </div>
+              </div>
+            </div>
+          </article>`;
+      }).join('')}</div>`;
+
+      container.querySelectorAll('img[data-drive-id]').forEach(img => {
+        if (img.dataset.driveId) img.addEventListener('error', () => handleDriveImgError(img, img.dataset.driveId));
+      });
+      container.querySelectorAll('.photo-card').forEach(card => {
+        card.addEventListener('click', (e) => {
+          if (e.target.closest('button') || e.target.closest('a')) return;
+          openLightbox(Number(card.dataset.filteredIdx));
+        });
+      });
+      container.querySelectorAll('.card-fav-btn').forEach(btn => {
+        btn.addEventListener('click', (e) => { e.stopPropagation(); toggleFavorite(btn.dataset.photoId); });
+      });
+      container.querySelectorAll('.card-copy-btn').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const photo = state.photos.find(p => p.id === btn.dataset.photoId);
+          if (photo) copyText(photo.src);
+        });
+      });
+      if (window.lucide) window.lucide.createIcons();
+    }
+
+    function render() {
+      renderCategories();
+      renderLayoutButtons();
+      renderGallery();
+      if (window.lucide) window.lucide.createIcons();
+    }
+
+    function toggleFavorite(photoId) {
+      const item = state.photos.find(p => p.id === photoId);
+      if (!item) return;
+      item.favorite = !item.favorite;
+      savePhotos();
+      render();
+      if (state.lightboxIndex >= 0) updateLightboxContent();
+    }
+
+    function addDrivePhoto({ urlOrId, title, category, tags }) {
+      const fileId = extractDriveFileId(urlOrId);
+      if (!fileId) return false;
+      const urls = getDriveDirectUrls(fileId);
+      state.photos.unshift({
+        id: 'drive-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+        title: (title || '').trim() || `Drive Photo (${fileId.slice(0, 6)}...)`,
+        category: category || 'Drive Imports',
+        tags: Array.isArray(tags) ? tags : [],
+        src: urls.primary,
+        driveId: fileId,
+        driveOriginalUrl: urls.original,
+        favorite: false,
+        createdAt: Date.now()
+      });
+      savePhotos();
+      return true;
+    }
+
+    function openLightbox(filteredIdx) {
+      const filtered = getFilteredPhotos();
+      if (!filtered.length) return;
+      state.lightboxIndex = Math.max(0, Math.min(filteredIdx, filtered.length - 1));
+      state.zoom = 1;
+      const modal = document.getElementById('lightbox-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      updateLightboxContent();
+    }
+
+    function closeLightbox() {
+      stopSlideshow();
+      state.lightboxIndex = -1;
+      const modal = document.getElementById('lightbox-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function updateLightboxContent() {
+      const filtered = getFilteredPhotos();
+      if (state.lightboxIndex < 0 || state.lightboxIndex >= filtered.length) { closeLightbox(); return; }
+      const photo = filtered[state.lightboxIndex];
+      document.getElementById('lb-counter').textContent = `${state.lightboxIndex + 1} / ${filtered.length}`;
+      document.getElementById('lb-title').textContent = photo.title;
+      document.getElementById('lb-category').textContent = photo.category;
+
+      const lbImg = document.getElementById('lb-img');
+      lbImg.dataset.fallbackStage = '0';
+      lbImg.classList.remove('hidden');
+      lbImg.src = photo.src;
+      lbImg.alt = photo.title;
+      lbImg.style.transform = `scale(${state.zoom})`;
+      lbImg.onerror = photo.driveId ? () => handleDriveImgError(lbImg, photo.driveId) : null;
+
+      document.getElementById('lb-fav-btn').innerHTML = `<i data-lucide="heart" class="w-4 h-4 ${photo.favorite ? 'text-rose-500 fill-rose-500' : 'text-slate-300'}"></i>`;
+
+      const driveLink = document.getElementById('lb-drive-link');
+      if (photo.driveOriginalUrl) {
+        driveLink.href = photo.driveOriginalUrl;
+        driveLink.classList.remove('hidden');
+        driveLink.classList.add('inline-flex');
+      } else {
+        driveLink.classList.add('hidden');
+        driveLink.classList.remove('inline-flex');
+      }
+
+      const tagsList = [...(photo.tags || [])];
+      if (photo.driveId) tagsList.unshift(`ID: ${photo.driveId.slice(0, 10)}...`);
+      document.getElementById('lb-tags').innerHTML = tagsList.map(t => `<span class="px-2 py-0.5 rounded-md bg-white/10 text-slate-300">#${escapeHtml(t)}</span>`).join('');
+      if (window.lucide) window.lucide.createIcons();
+    }
+
+    function stepLightbox(delta) {
+      const filtered = getFilteredPhotos();
+      if (!filtered.length) return;
+      state.zoom = 1;
+      state.lightboxIndex = (state.lightboxIndex + delta + filtered.length) % filtered.length;
+      updateLightboxContent();
+    }
+
+    function toggleSlideshow() {
+      if (state.slideshowTimer) { stopSlideshow(); return; }
+      if (state.lightboxIndex < 0) openLightbox(0);
+      state.slideshowTimer = setInterval(() => stepLightbox(1), 3500);
+      document.getElementById('lb-slideshow-label').textContent = 'Pause';
+      const icon = document.getElementById('lb-slideshow-icon');
+      if (icon) icon.setAttribute('data-lucide', 'pause');
+      if (window.lucide) window.lucide.createIcons();
+    }
+
+    function stopSlideshow() {
+      if (state.slideshowTimer) { clearInterval(state.slideshowTimer); state.slideshowTimer = null; }
+      document.getElementById('lb-slideshow-label').textContent = 'Auto';
+      const icon = document.getElementById('lb-slideshow-icon');
+      if (icon) icon.setAttribute('data-lucide', 'play');
+      if (window.lucide) window.lucide.createIcons();
+    }
+
+    function openAddModal() {
+      const modal = document.getElementById('add-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      document.getElementById('single-url-input').focus();
+    }
+
+    function closeAddModal() {
+      const modal = document.getElementById('add-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      loadState();
+      render();
+
+      const searchInput = document.getElementById('search-input');
+      const clearSearchBtn = document.getElementById('clear-search-btn');
+      searchInput.addEventListener('input', () => {
+        state.search = searchInput.value;
+        clearSearchBtn.classList.toggle('hidden', !state.search);
+        render();
+      });
+      clearSearchBtn.addEventListener('click', () => {
+        searchInput.value = ''; state.search = '';
+        clearSearchBtn.classList.add('hidden');
+        render();
+      });
+
+      document.getElementById('sort-select').addEventListener('change', (e) => { state.sort = e.target.value; render(); });
+      document.querySelectorAll('.layout-btn').forEach(btn => {
+        btn.addEventListener('click', () => { state.layout = btn.dataset.layout; render(); });
+      });
+
+      document.getElementById('theme-toggle-btn').addEventListener('click', () => {
+        const isDark = document.documentElement.classList.toggle('dark');
+        try { localStorage.setItem(THEME_KEY, isDark ? 'dark' : 'light'); } catch (e) {}
+      });
+
+      document.getElementById('quick-drive-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const input = document.getElementById('quick-drive-input');
+        if (!addDrivePhoto({ urlOrId: input.value, category: 'Drive Imports', tags: ['drive'] })) {
+          showToast('Invalid Google Drive link or File ID');
+          return;
+        }
+        input.value = ''; state.category = 'All'; render();
+        showToast('Drive photo added & redirected!');
+      });
+
+      document.getElementById('open-add-modal-btn').addEventListener('click', openAddModal);
+      document.getElementById('close-add-modal-btn').addEventListener('click', closeAddModal);
+      document.getElementById('cancel-single-btn').addEventListener('click', closeAddModal);
+      document.getElementById('cancel-bulk-btn').addEventListener('click', closeAddModal);
+
+      document.querySelectorAll('.modal-tab-btn').forEach(tab => {
+        tab.addEventListener('click', () => {
+          const target = tab.dataset.modalTab;
+          document.querySelectorAll('.modal-tab-btn').forEach(t => {
+            const isSel = t.dataset.modalTab === target;
+            t.classList.toggle('border-indigo-500', isSel);
+            t.classList.toggle('text-indigo-600', isSel);
+            t.classList.toggle('dark:text-indigo-400', isSel);
+            t.classList.toggle('border-transparent', !isSel);
+            t.classList.toggle('text-slate-500', !isSel);
+          });
+          document.getElementById('single-add-form').classList.toggle('hidden', target !== 'single');
+          document.getElementById('bulk-add-form').classList.toggle('hidden', target !== 'bulk');
+        });
+      });
+
+      const singleUrlInput = document.getElementById('single-url-input');
+      const singleStatus = document.getElementById('single-id-status');
+      const previewBox = document.getElementById('single-preview-box');
+      const previewImg = document.getElementById('single-preview-img');
+      const previewErr = document.getElementById('single-preview-error');
+
+      singleUrlInput.addEventListener('input', () => {
+        const fid = extractDriveFileId(singleUrlInput.value);
+        if (!singleUrlInput.value.trim()) { singleStatus.innerHTML = ''; previewBox.classList.add('hidden'); return; }
+        if (fid) {
+          const urls = getDriveDirectUrls(fid);
+          singleStatus.innerHTML = `<span class="text-emerald-500 font-medium">Detected Drive File ID: ${fid}</span>`;
+          previewBox.classList.remove('hidden');
+          previewErr.classList.add('hidden');
+          previewImg.classList.remove('hidden');
+          previewImg.dataset.fallbackStage = '0';
+          previewImg.src = urls.primary;
+          previewImg.onerror = () => {
+            const st = Number(previewImg.dataset.fallbackStage || '0');
+            if (st === 0) { previewImg.dataset.fallbackStage = '1'; previewImg.src = urls.fallback1; }
+            else { previewImg.classList.add('hidden'); previewErr.classList.remove('hidden'); }
+          };
+        } else {
+          singleStatus.innerHTML = `<span class="text-rose-500">Could not detect a valid Google Drive File ID</span>`;
+          previewBox.classList.add('hidden');
+        }
+      });
+
+      document.getElementById('single-add-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const tags = document.getElementById('single-tags-input').value.split(',').map(s => s.trim()).filter(Boolean);
+        if (!addDrivePhoto({
+          urlOrId: singleUrlInput.value,
+          title: document.getElementById('single-title-input').value,
+          category: document.getElementById('single-category-select').value,
+          tags
+        })) { showToast('Please enter a valid Google Drive link or ID'); return; }
+        e.target.reset(); singleStatus.innerHTML = ''; previewBox.classList.add('hidden');
+        closeAddModal(); state.category = 'All'; render();
+        showToast('Photo added from Google Drive!');
+      });
+
+      document.getElementById('bulk-add-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const lines = document.getElementById('bulk-urls-input').value.split('\n').map(l => l.trim()).filter(Boolean);
+        const category = document.getElementById('bulk-category-select').value;
+        let added = 0;
+        lines.reverse().forEach(line => {
+          let title = '', urlPart = line;
+          if (line.includes('|')) {
+            const parts = line.split('|');
+            title = parts[0].trim();
+            urlPart = parts.slice(1).join('|').trim();
+          }
+          if (addDrivePhoto({ urlOrId: urlPart, title, category, tags: ['drive'] })) added++;
+        });
+        if (added === 0) { showToast('No valid Drive links found'); return; }
+        e.target.reset(); closeAddModal(); state.category = 'All'; render();
+        showToast(`Imported ${added} Drive photo${added > 1 ? 's' : ''}!`);
+      });
+
+      document.getElementById('export-json-btn').addEventListener('click', () => {
+        const blob = new Blob([JSON.stringify(state.photos, null, 2)], { type: 'application/json' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'luminadrive-gallery.json';
+        a.click();
+        URL.revokeObjectURL(a.href);
+        showToast('Gallery exported as JSON');
+      });
+
+      document.getElementById('import-json-input').addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const data = JSON.parse(reader.result);
+            if (Array.isArray(data)) { state.photos = data; savePhotos(); render(); showToast(`Loaded ${data.length} photos from JSON`); }
+            else showToast('Invalid gallery JSON format');
+          } catch (err) { showToast('Could not parse JSON file'); }
+        };
+        reader.readAsText(file);
+        e.target.value = '';
+      });
+
+      document.getElementById('reset-demo-btn').addEventListener('click', () => {
+        state.photos = [...DEFAULT_PHOTOS]; state.category = 'All'; state.search = '';
+        searchInput.value = ''; clearSearchBtn.classList.add('hidden');
+        savePhotos(); render(); showToast('Sample gallery restored');
+      });
+
+      document.getElementById('empty-reset-btn').addEventListener('click', () => {
+        state.category = 'All'; state.search = '';
+        searchInput.value = ''; clearSearchBtn.classList.add('hidden');
+        render();
+      });
+
+      document.getElementById('slideshow-start-btn').addEventListener('click', () => { openLightbox(0); toggleSlideshow(); });
+      document.getElementById('lb-close-btn').addEventListener('click', closeLightbox);
+      document.getElementById('lb-prev-btn').addEventListener('click', () => stepLightbox(-1));
+      document.getElementById('lb-next-btn').addEventListener('click', () => stepLightbox(1));
+      document.getElementById('lb-slideshow-btn').addEventListener('click', toggleSlideshow);
+
+      document.getElementById('lb-zoom-in-btn').addEventListener('click', () => {
+        state.zoom = Math.min(2.5, +(state.zoom + 0.25).toFixed(2));
+        document.getElementById('lb-img').style.transform = `scale(${state.zoom})`;
+      });
+      document.getElementById('lb-zoom-out-btn').addEventListener('click', () => {
+        state.zoom = Math.max(0.75, +(state.zoom - 0.25).toFixed(2));
+        document.getElementById('lb-img').style.transform = `scale(${state.zoom})`;
+      });
+
+      document.getElementById('lb-fav-btn').addEventListener('click', () => {
+        const photo = getFilteredPhotos()[state.lightboxIndex];
+        if (photo) toggleFavorite(photo.id);
+      });
+      document.getElementById('lb-copy-url-btn').addEventListener('click', () => {
+        const photo = getFilteredPhotos()[state.lightboxIndex];
+        if (photo) copyText(photo.src);
+      });
+      document.getElementById('lb-delete-btn').addEventListener('click', () => {
+        const photo = getFilteredPhotos()[state.lightboxIndex];
+        if (!photo) return;
+        state.photos = state.photos.filter(p => p.id !== photo.id);
+        savePhotos(); render();
+        const nextFiltered = getFilteredPhotos();
+        if (nextFiltered.length === 0) closeLightbox();
+        else { state.lightboxIndex = Math.min(state.lightboxIndex, nextFiltered.length - 1); updateLightboxContent(); }
+        showToast('Photo removed from gallery');
+      });
+
+      document.addEventListener('keydown', (e) => {
+        if (state.lightboxIndex < 0) return;
+        if (e.key === 'Escape') closeLightbox();
+        else if (e.key === 'ArrowLeft') stepLightbox(-1);
+        else if (e.key === 'ArrowRight') stepLightbox(1);
+        else if (e.key === ' ') { e.preventDefault(); toggleSlideshow(); }
+      });
+    });
+  </script>
+</body>
+</html>
